@@ -1,74 +1,69 @@
-import RPi.GPIO as GPIO
-from dotenv import load_dotenv
 import threading
 import time
-import math
-import os
-
+import RPi.GPIO as GPIO
+from dotenv import load_dotenv
 load_dotenv()
 
-SENSOR_PIN = int(os.getenv("SENSOR_PIN", 17))
-CUP_DIAMETER = float(os.getenv("CUP_DIAMETER", 0.3))
-CALIBRATION_FACTOR = float(os.getenv("CALIBRATION_FACTOR", 1.0))
-UPDATE_INTERVAL = float(os.getenv("UPDATE_INTERVAL", 1.0))
+PIN = int(os.getenv("SENSOR_PIN"))
+PULSES_PER_REV = 1
+MPS_PER_RPS = 1.492
 
 _pulse_count = 0
-_lock = threading.Lock()
-_thread = None
-_running = False
-_wind_speed = 0.0
 _rpm = 0.0
+_wind_speed = 0.0
+_running = False
+_thread = None
+_lock = threading.Lock()
 
 
-def _pulse_callback(channel):
+def _pulse(channel):
     global _pulse_count
     with _lock:
         _pulse_count += 1
 
 
-def _reader_thread():
-    global _wind_speed, _rpm
-    circumference = math.pi * CUP_DIAMETER
+def _worker():
+    global _rpm, _wind_speed
 
     while _running:
-        time.sleep(UPDATE_INTERVAL)
+        time.sleep(1)
 
         with _lock:
             pulses = _pulse_count
-            _pulse_count = 0
+            globals()["_pulse_count"] = 0
 
-        revolutions = pulses
-        _rpm = (revolutions / UPDATE_INTERVAL) * 60.0
-        _wind_speed = (_rpm * circumference * CALIBRATION_FACTOR) / 60.0
+        rps = pulses / PULSES_PER_REV
+        _rpm = rps * 60
+        _wind_speed = rps * MPS_PER_RPS
 
 
 def start():
     global _running, _thread
-    if _running:
-        return
 
     GPIO.setmode(GPIO.BCM)
-    GPIO.setup(SENSOR_PIN, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
-    GPIO.add_event_detect(SENSOR_PIN, GPIO.RISING, callback=_pulse_callback, bouncetime=5)
+    GPIO.setup(PIN, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+
+    GPIO.add_event_detect(
+        PIN,
+        GPIO.FALLING,
+        callback=_pulse,
+        bouncetime=5
+    )
 
     _running = True
-    _thread = threading.Thread(target=_reader_thread, daemon=True)
+    _thread = threading.Thread(target=_worker, daemon=True)
     _thread.start()
 
 
 def stop():
-    global _running, _thread
+    global _running
     _running = False
-    if _thread:
-        _thread.join(timeout=2)
-        _thread = None
-    GPIO.remove_event_detect(SENSOR_PIN)
-    GPIO.cleanup(SENSOR_PIN)
-
-
-def get_wind_speed():
-    return _wind_speed
+    GPIO.cleanup()
 
 
 def get_rpm():
     return _rpm
+
+
+def get_wind_speed():
+    return _wind_speed

@@ -2,22 +2,20 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 import anemometer
 
-
 @asynccontextmanager
-async def lifespan(app):
+async def lifespan(app: FastAPI):
     anemometer.start()
     yield
     anemometer.stop()
 
-
-app = FastAPI(title="Pi Zero API", lifespan=lifespan)
+app = FastAPI(
+    title="Pi Zero API",
+    lifespan=lifespan
+)
 
 @app.get("/")
 def root():
-    return {
-        "status": "online"
-    }
-
+    return {"status": "online"}
 
 @app.get("/wind-speed")
 def wind_speed():
