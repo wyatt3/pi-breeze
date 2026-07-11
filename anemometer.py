@@ -1,5 +1,6 @@
 import threading
 import time
+import os
 import RPi.GPIO as GPIO
 from dotenv import load_dotenv
 load_dotenv()
