@@ -4,10 +4,11 @@ import anemometer
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app):
     anemometer.start()
     yield
     anemometer.stop()
+
 
 app = FastAPI(title="Pi Zero API", lifespan=lifespan)
 

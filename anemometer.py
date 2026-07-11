@@ -48,8 +48,7 @@ def start():
         return
 
     GPIO.setmode(GPIO.BCM)
-    GPIO.setup(SENSOR_PIN, GPIO.IN, pull_up_down=GPIO.PUD_UP)
-    GPIO.remove_event_detect(SENSOR_PIN)
+    GPIO.setup(SENSOR_PIN, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
     GPIO.add_event_detect(SENSOR_PIN, GPIO.RISING, callback=_pulse_callback, bouncetime=5)
 
     _running = True
